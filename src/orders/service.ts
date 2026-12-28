@@ -2,7 +2,7 @@ import { appendEvent } from "../events/index.js";
 import { notFound, conflict, parseLimit, parseOffset, unprocessable } from "../http/index.js";
 import { findProduct } from "../catalog/index.js";
 import { consumeStock, releaseStock, reserveStock } from "../inventory/index.js";
-import { priceOrder, resolveDiscounts } from "../pricing/index.js";
+import { priceOrder, resolveDiscounts, type TaxRates } from "../pricing/index.js";
 import { nextId, type OrderRecord, type State, type Store } from "../storage/index.js";
 import type { Principal } from "../auth/index.js";
 import {
@@ -25,6 +25,7 @@ export class OrderService {
   constructor(
     private readonly store: Store,
     private readonly clock: () => Date,
+    private readonly taxRates: TaxRates,
   ) {}
 
   create(principal: Principal, body: unknown): OrderView {
@@ -44,10 +45,12 @@ export class OrderService {
           quantity: line.quantity,
         };
       });
-      const priced = priceOrder(pricingLines, input.region, discounts);
+      const at = this.clock();
+      const rate = this.taxRates.rateForNewOrder(input.region, at);
+      const priced = priceOrder(pricingLines, rate, discounts);
       reserveStock(state, input.lines);
 
-      const now = this.clock().toISOString();
+      const now = at.toISOString();
       const order: OrderRecord = {
         id: nextId(state, "order", "ord"),
         accountId: principal.accountId,
@@ -86,7 +89,9 @@ export class OrderService {
     const unique = mine.filter((o, i) => mine.findIndex((other) => other.id === o.id) === i);
     unique.sort((a, b) => (a.createdAt === b.createdAt ? 0 : a.createdAt < b.createdAt ? 1 : -1));
     return {
-      items: unique.slice(offset, offset + limit).map(serializeOrderSummary),
+      items: unique.slice(offset, offset + limit).map((o) =>
+        serializeOrderSummary(o, this.taxRates.rateForExistingOrder(o.region, o.createdAt)),
+      ),
       total: unique.length,
       limit,
       offset,

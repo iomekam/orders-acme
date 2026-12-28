@@ -34,8 +34,7 @@ export interface App {
 
 export function createApp(opts: AppOptions): App {
   // Read first: a missing or bad file refuses the start (TaxRatesFileError).
-  // Not used for pricing yet.
-  loadTaxRates(opts.taxRatesFile ?? DEFAULT_TAX_RATES_FILE);
+  const taxRates = loadTaxRates(opts.taxRatesFile ?? DEFAULT_TAX_RATES_FILE);
   const version = readPackageVersion();
   const clock = opts.clock ?? (() => new Date());
   const transport = opts.transport ?? fetchTransport;
@@ -43,7 +42,7 @@ export function createApp(opts: AppOptions): App {
 
   const catalog = new CatalogService(store, clock);
   const inventory = new InventoryService(store);
-  const orders = new OrderService(store, clock);
+  const orders = new OrderService(store, clock, taxRates);
   const webhooks = new WebhookService(store, clock);
   const dispatcher = new Dispatcher({ store, transport, clock });
 

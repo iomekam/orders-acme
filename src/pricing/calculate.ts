@@ -1,6 +1,5 @@
 import type { DiscountApplication, OrderLineRecord } from "../storage/index.js";
 import { percentOf, roundHalfUp } from "./money.js";
-import { taxRateBps } from "./tax.js";
 
 export interface PricingLineInput {
   productId: string;
@@ -23,10 +22,9 @@ export interface PricedOrder {
  */
 export function priceOrder(
   inputs: PricingLineInput[],
-  region: string,
+  taxRateBps: number,
   discounts: DiscountApplication[],
 ): PricedOrder {
-  const rate = taxRateBps(region);
   const bases = inputs.map((l) => l.unitPriceCents * l.quantity);
   const running = [...bases];
   const lineDiscounts = bases.map(() => 0);
@@ -43,7 +41,7 @@ export function priceOrder(
     const subtotalCents = bases[i] as number;
     const discountCents = lineDiscounts[i] as number;
     const net = subtotalCents - discountCents;
-    const taxCents = roundHalfUp(net * rate, 10_000);
+    const taxCents = roundHalfUp(net * taxRateBps, 10_000);
     return {
       productId: input.productId,
       name: input.name,
