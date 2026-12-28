@@ -11,12 +11,17 @@ import {
 import { createListener, Router } from "./http/index.js";
 import { InventoryService, registerInventoryRoutes } from "./inventory/index.js";
 import { OrderService, registerOrderRoutes } from "./orders/index.js";
+import { loadTaxRates } from "./pricing/index.js";
 import { seedState } from "./seed.js";
 import { Store } from "./storage/index.js";
 import { readPackageVersion } from "./version.js";
 
+export const DEFAULT_TAX_RATES_FILE = "./data/tax-rates.csv";
+
 export interface AppOptions {
   dataFile: string;
+  /** Tax-rate CSV, read once at startup; defaults to DEFAULT_TAX_RATES_FILE. */
+  taxRatesFile?: string;
   clock?: () => Date;
   transport?: WebhookTransport;
 }
@@ -28,6 +33,9 @@ export interface App {
 }
 
 export function createApp(opts: AppOptions): App {
+  // Read first: a missing or bad file refuses the start (TaxRatesFileError).
+  // Not used for pricing yet.
+  loadTaxRates(opts.taxRatesFile ?? DEFAULT_TAX_RATES_FILE);
   const version = readPackageVersion();
   const clock = opts.clock ?? (() => new Date());
   const transport = opts.transport ?? fetchTransport;
