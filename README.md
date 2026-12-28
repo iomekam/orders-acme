@@ -39,6 +39,8 @@ npm test
 npm run lint
 ```
 
-`createServer({ dataFile, clock?, transport? })` in `src/app.ts` builds the server; `createApp` also returns the dispatcher. Tests start it on port 0 and call it with `fetch` (see `tests/helpers.ts`).
+`createServer({ dataFile, taxRatesFile?, clock?, transport? })` in `src/app.ts` builds the server; `createApp` also returns the dispatcher. Tests start it on port 0 and call it with `fetch` (see `tests/helpers.ts`).
+
+Startup: `createApp` first reads the tax-rate file (`taxRatesFile`, default `./data/tax-rates.csv`) and throws if it is missing or malformed; `src/main.ts` then prints `orders-api cannot start: <message>` and exits 1. One clash is settled in code: JP with `valid_from` 2025-01-01 and rates 2000 and 2100 uses 2000. Every other clash refuses the start. The table is not used for pricing yet.
 
 Project standards live in `docs/standards/`.
