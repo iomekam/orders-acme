@@ -29,6 +29,13 @@ export function fakeClock(startIso = "2026-06-01T12:00:00.000Z"): FakeClock {
   return clock;
 }
 
+export interface CallOptions {
+  /** Extra request headers. */
+  headers?: Record<string, string>;
+  /** Sent as the request body as is, instead of JSON-encoding `body`. */
+  rawBody?: string;
+}
+
 export interface TestServer {
   baseUrl: string;
   dataFile: string;
@@ -39,7 +46,8 @@ export interface TestServer {
     method: string,
     path: string,
     body?: unknown,
-  ): Promise<{ status: number; body: any }>;
+    opts?: CallOptions,
+  ): Promise<{ status: number; body: any; headers: Headers }>;
   close(): Promise<void>;
 }
 
@@ -58,17 +66,23 @@ export async function startTestServer(
     dataFile,
     clock,
     dispatcher,
-    async call(key, method, path, body) {
+    async call(key, method, path, body, callOpts = {}) {
       const headers: Record<string, string> = {};
       if (key !== undefined) headers["x-api-key"] = key;
-      if (body !== undefined) headers["content-type"] = "application/json";
+      if (body !== undefined || callOpts.rawBody !== undefined) {
+        headers["content-type"] = "application/json";
+      }
+      Object.assign(headers, callOpts.headers);
       const res = await fetch(baseUrl + path, {
         method,
         headers,
-        body: body === undefined ? undefined : JSON.stringify(body),
+        body: callOpts.rawBody ?? (body === undefined ? undefined : JSON.stringify(body)),
       });
       const text = await res.text();
-      return { status: res.status, body: text === "" ? undefined : JSON.parse(text) };
+      const out = { status: res.status, body: text === "" ? undefined : JSON.parse(text) };
+      // Non-enumerable, so existing `expect(res).toEqual({ status, body })` checks keep passing.
+      Object.defineProperty(out, "headers", { value: res.headers });
+      return out as typeof out & { headers: Headers };
     },
     async close() {
       await new Promise<void>((resolve) => server.close(() => resolve()));
