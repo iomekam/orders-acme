@@ -1,4 +1,4 @@
-import type { Principal } from "../auth/index.js";
+import { requireAdmin, type Principal } from "../auth/index.js";
 import type { Router } from "../http/index.js";
 import type { OrderService } from "./service.js";
 
@@ -12,6 +12,11 @@ export function registerOrderRoutes(router: Router<Principal>, orders: OrderServ
     status: 200,
     body: orders.list(ctx.principal, ctx.query),
   }));
+
+  router.get("/reports/orders", (ctx) => {
+    requireAdmin(ctx.principal);
+    return { status: 200, body: orders.statusReport() };
+  });
 
   router.get("/orders/:id", (ctx) => ({
     status: 200,

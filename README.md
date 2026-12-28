@@ -21,6 +21,7 @@ A missing data file starts from a seeded catalog and three API keys: `key-alice`
 | `POST /products/:id/stock` | admin | set on-hand quantity |
 | `GET /reports/stock` | admin | stock report |
 | `POST /orders`, `GET /orders`, `GET /orders/:id` | any key | `GET /orders` takes `limit`, `offset`, `status` |
+| `GET /reports/orders` | admin | order counts per status |
 | `POST /orders/:id/pay`, `POST /orders/:id/cancel` | owner | |
 | `POST /webhooks`, `GET /webhooks` | admin | webhook endpoints |
 
