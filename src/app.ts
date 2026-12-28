@@ -13,6 +13,7 @@ import { InventoryService, registerInventoryRoutes } from "./inventory/index.js"
 import { OrderService, registerOrderRoutes } from "./orders/index.js";
 import { seedState } from "./seed.js";
 import { Store } from "./storage/index.js";
+import { readPackageVersion } from "./version.js";
 
 export interface AppOptions {
   dataFile: string;
@@ -27,6 +28,7 @@ export interface App {
 }
 
 export function createApp(opts: AppOptions): App {
+  const version = readPackageVersion();
   const clock = opts.clock ?? (() => new Date());
   const transport = opts.transport ?? fetchTransport;
   const store = new Store(opts.dataFile, seedState);
@@ -38,7 +40,9 @@ export function createApp(opts: AppOptions): App {
   const dispatcher = new Dispatcher({ store, transport, clock });
 
   const router = new Router<Principal>();
-  router.get("/health", () => ({ status: 200, body: { status: "ok" } }), { public: true });
+  router.get("/health", () => ({ status: 200, body: { status: "ok", version } }), {
+    public: true,
+  });
   registerAuthRoutes(router);
   registerCatalogRoutes(router, catalog);
   registerInventoryRoutes(router, inventory);
