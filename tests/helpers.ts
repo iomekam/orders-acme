@@ -1,4 +1,4 @@
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -29,6 +29,16 @@ export function fakeClock(startIso = "2026-06-01T12:00:00.000Z"): FakeClock {
   return clock;
 }
 
+export const DEFAULT_TAX_RATES = "region,rate_bps,valid_from\nUS,700,2025-01-01\nEU,2000,2025-01-01\n";
+
+/** Writes CSV text to a new temp file and returns its path. */
+export function writeTaxRatesFile(text: string): string {
+  const dir = mkdtempSync(join(tmpdir(), "orders-api-tax-"));
+  const path = join(dir, "tax-rates.csv");
+  writeFileSync(path, text);
+  return path;
+}
+
 export interface CallOptions {
   /** Extra request headers. */
   headers?: Record<string, string>;
@@ -52,12 +62,28 @@ export interface TestServer {
 }
 
 export async function startTestServer(
-  opts: { transport?: WebhookTransport; clock?: FakeClock } = {},
+  opts: {
+    transport?: WebhookTransport;
+    clock?: FakeClock;
+    /** Tax-rate CSV text; defaults to US 700 and EU 2000. */
+    taxRates?: string;
+    /** Path of an existing tax-rate file, used as is instead of `taxRates`. */
+    taxRatesFile?: string;
+  } = {},
 ): Promise<TestServer> {
   const dir = mkdtempSync(join(tmpdir(), "orders-api-"));
   const dataFile = join(dir, "orders.json");
   const clock = opts.clock ?? fakeClock();
-  const { server, dispatcher } = createApp({ dataFile, clock, transport: opts.transport });
+  const taxRatesFile = opts.taxRatesFile ?? join(dir, "tax-rates.csv");
+  if (opts.taxRatesFile === undefined) {
+    writeFileSync(taxRatesFile, opts.taxRates ?? DEFAULT_TAX_RATES);
+  }
+  const { server, dispatcher } = createApp({
+    dataFile,
+    taxRatesFile,
+    clock,
+    transport: opts.transport,
+  });
   await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
   const baseUrl = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
 
