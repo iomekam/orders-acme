@@ -35,12 +35,12 @@ export function parseCreateOrder(body: unknown): CreateOrderInput {
   return { region, discountCodes, lines };
 }
 
-const STATUSES: readonly OrderStatus[] = ["pending", "paid", "cancelled"];
+export const ORDER_STATUSES: readonly OrderStatus[] = ["pending", "paid", "cancelled"];
 
 export function parseStatusFilter(query: URLSearchParams): OrderStatus | undefined {
   const raw = query.get("status");
   if (raw === null) return undefined;
-  const status = STATUSES.find((s) => s === raw);
-  if (!status) throw unprocessable("validation_failed", `status must be one of ${STATUSES.join(", ")}`);
+  const status = ORDER_STATUSES.find((s) => s === raw);
+  if (!status) throw unprocessable("validation_failed", `status must be one of ${ORDER_STATUSES.join(", ")}`);
   return status;
 }

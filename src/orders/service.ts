@@ -11,6 +11,7 @@ import {
   type OrderSummaryView,
   type OrderView,
 } from "./serialize.js";
+import { buildOrderStatusReport, type OrderStatusCount } from "./report.js";
 import { parseCreateOrder, parseStatusFilter } from "./validate.js";
 
 export interface OrderListPage {
@@ -90,6 +91,11 @@ export class OrderService {
       limit,
       offset,
     };
+  }
+
+  /** Read only: counts orders of all accounts per status, with no event. */
+  statusReport(): { items: OrderStatusCount[] } {
+    return { items: buildOrderStatusReport(this.store.read()) };
   }
 
   get(principal: Principal, id: string): OrderView {
