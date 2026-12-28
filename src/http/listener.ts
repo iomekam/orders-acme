@@ -1,6 +1,7 @@
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { notFound, toErrorResponse } from "./errors.js";
 import { readJsonBody, sendJson } from "./json.js";
+import { requestIdFor } from "./request-id.js";
 import type { Router } from "./router.js";
 
 export interface ListenerOptions<P> {
@@ -11,6 +12,7 @@ export interface ListenerOptions<P> {
 export function createListener<P>(options: ListenerOptions<P>) {
   const { router, authenticate } = options;
   return async (req: IncomingMessage, res: ServerResponse): Promise<void> => {
+    res.setHeader("X-Request-Id", requestIdFor(req.headers["x-request-id"]));
     try {
       const url = new URL(req.url ?? "/", "http://localhost");
       const method = req.method ?? "GET";

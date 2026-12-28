@@ -25,6 +25,8 @@ A missing data file starts from a seeded catalog and three API keys: `key-alice`
 | `POST /orders/:id/pay`, `POST /orders/:id/cancel` | owner | |
 | `POST /webhooks`, `GET /webhooks` | admin | webhook endpoints |
 
+Every response carries an `X-Request-Id` header: the caller's value when it is 1 to 128 visible ASCII characters, otherwise a new UUID v4.
+
 Create an order with `{"region": "US", "lines": [{"productId": "prod_1", "quantity": 2}], "discountCodes": ["SAVE10"]}`.
 
 Webhook deliveries are made by the dispatcher in `src/events/`; `npm start` runs it every five seconds.
