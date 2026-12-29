@@ -1,6 +1,7 @@
 import { asObject, reqInt } from "../http/index.js";
 import type { Store } from "../storage/index.js";
 import { buildStockReport, type StockReportRow } from "./report.js";
+import { parseLowOnly } from "./validate.js";
 import { availableOf, setOnHand } from "./stock.js";
 
 export interface StockLevel {
@@ -26,7 +27,8 @@ export class InventoryService {
     });
   }
 
-  stockReport(): { items: StockReportRow[] } {
-    return { items: buildStockReport(this.store.read()) };
+  stockReport(query: URLSearchParams = new URLSearchParams()): { items: StockReportRow[] } {
+    const lowOnly = parseLowOnly(query);
+    return { items: buildStockReport(this.store.read(), { lowOnly }) };
   }
 }

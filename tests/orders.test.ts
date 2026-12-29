@@ -129,6 +129,62 @@ describe("GET /orders", () => {
   });
 });
 
+describe("GET /orders?productId", () => {
+  const ids = (res: { body: any }) => res.body.items.map((o: { id: string }) => o.id);
+  const errorEnvelope = { error: { code: "validation_failed", message: expect.any(String) } };
+
+  beforeEach(async () => {
+    const steps: [string, string[]][] = [
+      [KEYS.alice, ["prod_2"]],
+      [KEYS.bob, ["prod_2"]],
+      [KEYS.alice, ["prod_1"]],
+      [KEYS.alice, ["prod_1", "prod_2"]],
+      [KEYS.alice, ["prod_2"]],
+    ];
+    for (const [key, products] of steps) {
+      await t.call(key, "POST", "/orders", order(products.map((productId) => ({ productId, quantity: 1 }))));
+      t.clock.advance(1000);
+    }
+  });
+
+  it("lists only the caller's orders with a line for the product, newest first", async () => {
+    const res = await t.call(KEYS.alice, "GET", "/orders?productId=prod_2");
+    expect(res.status).toBe(200);
+    expect(ids(res)).toEqual(["ord_5", "ord_4", "ord_1"]);
+    expect(res.body.total).toBe(3);
+    const bob = await t.call(KEYS.bob, "GET", "/orders?productId=prod_2");
+    expect(ids(bob)).toEqual(["ord_2"]);
+  });
+
+  it("pages after filtering and keeps total", async () => {
+    const res = await t.call(KEYS.alice, "GET", "/orders?productId=prod_2&limit=1&offset=1");
+    expect(ids(res)).toEqual(["ord_4"]);
+    expect(res.body).toMatchObject({ total: 3, limit: 1, offset: 1 });
+  });
+
+  it("combines with status", async () => {
+    await t.call(KEYS.alice, "POST", "/orders/ord_1/pay");
+    const res = await t.call(KEYS.alice, "GET", "/orders?productId=prod_2&status=paid");
+    expect(ids(res)).toEqual(["ord_1"]);
+    expect(res.body.total).toBe(1);
+  });
+
+  it("returns an empty list for an unknown product or one in none of the caller's orders", async () => {
+    for (const p of ["prod_999", "prod_3"]) {
+      const res = await t.call(KEYS.alice, "GET", `/orders?productId=${p}`);
+      expect(res.status).toBe(200);
+      expect(res.body.items).toEqual([]);
+      expect(res.body.total).toBe(0);
+    }
+  });
+
+  it("rejects an empty productId with 422", async () => {
+    const res = await t.call(KEYS.alice, "GET", "/orders?productId=");
+    expect(res.status).toBe(422);
+    expect(res.body).toEqual(errorEnvelope);
+  });
+});
+
 describe("pay and cancel", () => {
   it("pays a pending order", async () => {
     await t.call(KEYS.alice, "POST", "/orders", order([{ productId: "prod_1", quantity: 1 }]));

@@ -10,6 +10,6 @@ export function registerInventoryRoutes(router: Router<Principal>, inventory: In
 
   router.get("/reports/stock", (ctx) => {
     requireAdmin(ctx.principal);
-    return { status: 200, body: inventory.stockReport() };
+    return { status: 200, body: inventory.stockReport(ctx.query) };
   });
 }

@@ -12,7 +12,7 @@ import {
   type OrderView,
 } from "./serialize.js";
 import { buildOrderStatusReport, type OrderStatusCount } from "./report.js";
-import { parseCreateOrder, parseStatusFilter } from "./validate.js";
+import { parseCreateOrder, parseProductFilter, parseStatusFilter } from "./validate.js";
 
 export interface OrderListPage {
   items: OrderSummaryView[];
@@ -83,8 +83,12 @@ export class OrderService {
     const offset = parseOffset(query);
     const orders = this.store.read().orders;
     const status = parseStatusFilter(query);
+    const productId = parseProductFilter(query);
     const mine = orders.filter(
-      (o) => o.accountId === principal.accountId && (status === undefined || o.status === status),
+      (o) =>
+        o.accountId === principal.accountId &&
+        (status === undefined || o.status === status) &&
+        (productId === undefined || o.lines.some((l) => l.productId === productId)),
     );
     const unique = mine.filter((o, i) => mine.findIndex((other) => other.id === o.id) === i);
     unique.sort((a, b) => (a.createdAt === b.createdAt ? 0 : a.createdAt < b.createdAt ? 1 : -1));
