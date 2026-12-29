@@ -1,4 +1,4 @@
-import { roundHalfUp, taxRateBps } from "../pricing/index.js";
+import { roundHalfUp } from "../pricing/index.js";
 import type { OrderLineRecord, OrderRecord, OrderStatus } from "../storage/index.js";
 
 export interface OrderView {
@@ -47,14 +47,14 @@ export function serializeOrder(order: OrderRecord): OrderView {
 }
 
 /** Compact order as returned in lists. */
-export function serializeOrderSummary(order: OrderRecord): OrderSummaryView {
+export function serializeOrderSummary(order: OrderRecord, taxRateBps: number): OrderSummaryView {
   const subtotalCents = order.lines.reduce((acc, l) => acc + l.unitPriceCents * l.quantity, 0);
   let remaining = subtotalCents;
   for (const discount of order.discounts) {
     remaining -=
       discount.kind === "percent" ? roundHalfUp(remaining * discount.value, 100) : discount.value;
   }
-  const taxCents = roundHalfUp(remaining * taxRateBps(order.region), 10_000);
+  const taxCents = roundHalfUp(remaining * taxRateBps, 10_000);
   return {
     id: order.id,
     status: order.status,
