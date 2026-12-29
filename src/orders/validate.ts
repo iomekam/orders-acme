@@ -44,3 +44,10 @@ export function parseStatusFilter(query: URLSearchParams): OrderStatus | undefin
   if (!status) throw unprocessable("validation_failed", `status must be one of ${ORDER_STATUSES.join(", ")}`);
   return status;
 }
+
+export function parseProductFilter(query: URLSearchParams): string | undefined {
+  const raw = query.get("productId");
+  if (raw === null) return undefined;
+  if (raw.trim() === "") throw unprocessable("validation_failed", "productId must be a non-empty string");
+  return raw;
+}
