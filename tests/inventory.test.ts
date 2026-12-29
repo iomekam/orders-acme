@@ -1,3 +1,4 @@
+import { readFileSync, writeFileSync } from "node:fs";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { emptyState } from "../src/storage/index.js";
 import { releaseStock, reserveStock, setOnHand } from "../src/inventory/index.js";
@@ -62,5 +63,82 @@ describe("stock endpoints", () => {
   it("rejects a negative on-hand", async () => {
     const res = await t.call(KEYS.admin, "POST", "/products/prod_1/stock", { onHand: -1 });
     expect(res.status).toBe(422);
+  });
+});
+
+describe("stock report lowOnly", () => {
+  let t: TestServer;
+  beforeEach(async () => {
+    t = await startTestServer();
+  });
+  afterEach(() => t.close());
+
+  const setStock = (id: string, onHand: number) =>
+    t.call(KEYS.admin, "POST", `/products/${id}/stock`, { onHand });
+  const ids = (res: { body: any }) => res.body.items.map((r: { productId: string }) => r.productId);
+  const errorEnvelope = { error: { code: "validation_failed", message: expect.any(String) } };
+
+  it("lists only products with on-hand below 5, with the unfiltered rows and order", async () => {
+    await setStock("prod_1", 4);
+    await setStock("prod_2", 5);
+    await setStock("prod_3", 0);
+    const low = await t.call(KEYS.admin, "GET", "/reports/stock?lowOnly=true");
+    const all = await t.call(KEYS.admin, "GET", "/reports/stock");
+    expect(low.status).toBe(200);
+    expect(ids(low)).toEqual(["prod_1", "prod_3"]);
+    expect(low.body.items).toEqual(all.body.items.filter((r: any) => r.productId === "prod_1" || r.productId === "prod_3"));
+    expect(low.body.items[0]).toEqual({ productId: "prod_1", sku: "MUG-01", name: "Ceramic mug", onHand: 4 });
+  });
+
+  it("judges by on-hand only, ignoring reserved", async () => {
+    await setStock("prod_3", 10);
+    await t.call(KEYS.alice, "POST", "/orders", { region: "US", lines: [{ productId: "prod_3", quantity: 8 }] });
+    await setStock("prod_1", 3);
+    const res = await t.call(KEYS.admin, "GET", "/reports/stock?lowOnly=true");
+    expect(ids(res)).toEqual(["prod_1"]);
+    expect(res.body.items[0].onHand).toBe(3);
+  });
+
+  it("lists a product with no stock record with onHand 0", async () => {
+    const created = await t.call(KEYS.admin, "POST", "/products", { sku: "NEW-01", name: "New thing", priceCents: 100 });
+    const id = created.body.id;
+    const state = JSON.parse(readFileSync(t.dataFile, "utf8"));
+    delete state.stock[id];
+    writeFileSync(t.dataFile, JSON.stringify(state));
+    const res = await t.call(KEYS.admin, "GET", "/reports/stock?lowOnly=true");
+    expect(res.body.items).toEqual([{ productId: id, sku: "NEW-01", name: "New thing", onHand: 0 }]);
+  });
+
+  it("includes a discontinued product that is low", async () => {
+    await setStock("prod_5", 3);
+    const res = await t.call(KEYS.admin, "GET", "/reports/stock?lowOnly=true");
+    expect(ids(res)).toEqual(["prod_5"]);
+  });
+
+  it("returns an empty list when nothing is low", async () => {
+    const res = await t.call(KEYS.admin, "GET", "/reports/stock?lowOnly=true");
+    expect(res.status).toBe(200);
+    expect(res.body).toEqual({ items: [] });
+  });
+
+  it("treats lowOnly=false like no parameter", async () => {
+    const all = await t.call(KEYS.admin, "GET", "/reports/stock");
+    const off = await t.call(KEYS.admin, "GET", "/reports/stock?lowOnly=false");
+    expect(off.status).toBe(200);
+    expect(off.body).toEqual(all.body);
+    expect(off.body.items).toHaveLength(5);
+  });
+
+  it("rejects any other lowOnly value with 422", async () => {
+    for (const v of ["yes", "1", "TRUE", ""]) {
+      const res = await t.call(KEYS.admin, "GET", `/reports/stock?lowOnly=${v}`);
+      expect(res.status).toBe(422);
+      expect(res.body).toEqual(errorEnvelope);
+    }
+  });
+
+  it("answers 404 to a non-admin, whatever lowOnly is", async () => {
+    expect((await t.call(KEYS.alice, "GET", "/reports/stock?lowOnly=true")).status).toBe(404);
+    expect((await t.call(KEYS.alice, "GET", "/reports/stock?lowOnly=yes")).status).toBe(404);
   });
 });
